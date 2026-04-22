@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Social Media Addiction Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body { margin:0; font-family:Segoe UI; background:#f4f6f8; }
+
+.header {
+    background:#222;
+    color:white;
+    padding:15px;
+    text-align:center;
+    font-size:24px;
+    font-weight:bold;
+}
+
+.container { display:flex; height:calc(100vh - 60px); }
+
+.left {
+    width:30%;
+    background:white;
+    padding:20px;
+    border-right:2px solid #eee;
+}
+
+.right { width:70%; padding:20px; }
+
+input {
+    width:95%;
+    padding:8px;
+    margin:6px 0;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+button {
+    padding:10px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin-top:5px;
+}
+
+.add { background:#007bff; color:white; }
+.clear { background:#dc3545; color:white; }
+.analyze { background:#28a745; color:white; }
+
+table {
+    width:100%;
+    border-collapse: collapse;
+    margin-top:10px;
+}
+th, td { border:1px solid #ddd; padding:8px; }
+
+#chart {
+    max-width:500px;
+    max-height:250px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- ✅ TOP TITLE -->
+<div class="header">
+📱 Social Media Addiction Analysis 📊
+</div>
+
+<div class="container">
+
+<div class="left">
+<h2>Add Usage</h2>
+
+<form id="form">
+<input id="app" placeholder="App name">
+<input id="time" type="number" placeholder="Time (mins)">
+<input id="date" placeholder="Date">
+<button class="add">Add</button>
+</form>
+
+<button class="clear" onclick="clearData()">Clear History</button>
+
+<h3 id="msg"></h3>
+
+<h2>History</h2>
+<table>
+<thead>
+<tr><th>App</th><th>Time</th><th>Date</th></tr>
+</thead>
+<tbody id="table"></tbody>
+</table>
+</div>
+
+<div class="right">
+<h1>Analysis</h1>
+
+<button class="analyze" onclick="analyze()">Analyze</button>
+
+<h2 id="result"></h2>
+<h3 id="tips"></h3>
+
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+
+let chartInstance;
+
+// LOAD
+async function loadData(){
+    let res = await fetch('/get_data');
+    let data = await res.json();
+
+    table.innerHTML="";
+    data.forEach(d=>{
+        table.innerHTML += `
+        <tr>
+        <td>${d.app_name}</td>
+        <td>${d.usage_time}</td>
+        <td>${d.date}</td>
+        </tr>`;
+    });
+}
+
+// ADD
+form.onsubmit = async (e)=>{
+    e.preventDefault();
+
+    await fetch('/add_usage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+            app_name:app.value,
+            usage_time:parseInt(time.value),
+            date:date.value
+        })
+    });
+
+    msg.innerText="✅ Added!";
+    loadData();
+}
+
+// CLEAR
+async function clearData(){
+    await fetch('/clear',{method:'POST'});
+    alert("History cleared!");
+    loadData();
+    result.innerText="";
+    tips.innerText="";
+}
+
+// ANALYZE
+async function analyze(){
+    let res = await fetch('/analyze');
+    let data = await res.json();
+
+    if(data.message){
+        result.innerText=data.message;
+        return;
+    }
+
+    result.innerText="Total: "+data.total+" | "+data.level;
+    tips.innerText="💡 "+data.suggestions.join(", ");
+
+    alert("Schedule:\n"+data.schedule.join("\n"));
+
+    if(chartInstance){
+        chartInstance.destroy();
+    }
+
+    chartInstance = new Chart(chart, {
+        type:'bar',
+        data:{
+            labels:Object.keys(data.apps),
+            datasets:[{
+                label:"Usage (mins)",
+                data:Object.values(data.apps),
+                backgroundColor:[
+                    "#ff6384","#36a2eb","#ffce56",
+                    "#4bc0c0","#9966ff","#ff9f40"
+                ]
+            }]
+        },
+        options:{
+            scales:{
+                x:{ticks:{color:"#000"}},
+                y:{ticks:{color:"#000"}}
+            }
+        }
+    });
+}
+
+loadData();
+
+</script>
+
+</body>
+</html>
